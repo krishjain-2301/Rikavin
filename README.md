@@ -9,8 +9,9 @@ baselines — with a red-team robustness test and a live ATT&CK Navigator demo.
 > Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf);
 > per-phase write-ups are in [`docs/`](docs/).
 
-**Status (24 Dec 2026):** Phases 0–4 complete; Phase 5 (augmentation + per-class thresholds) in progress.
-See _Current results_ below.
+**Status (24 Dec 2026):** Phases 0–5 (core) complete — **SecBERT + augmentation now beats every
+baseline** (micro-F1 0.523 vs TF-IDF's 0.492; macro-F1 0.463 vs 0.377). Phase 6 (red-team robustness)
+is next. See _Current results_ below.
 
 ## Setup
 
@@ -96,18 +97,20 @@ Dataset: 19,131 TRAM sentences, 151 reports, 21% labelled, **49 techniques**
 (details in `reports/DATA_REPORT.md`). All methods scored through the identical
 grouped 5-fold CV harness (`reports/COMPARISON.md`).
 
-| Method | micro-F1 | macro-F1 |
-|---|---|---|
-| Keyword matching | 0.134 ± 0.017 | 0.127 ± 0.029 |
-| SBERT retrieval (zero-shot) | 0.131 ± 0.020 | 0.133 ± 0.024 |
-| SecBERT v1 (weighted-BCE, Phase 4) | 0.458 ± 0.026 | 0.320 ± 0.045 |
-| TF-IDF + LogReg | 0.487 ± 0.032 | 0.364 ± 0.028 |
-| **TF-IDF + LinearSVC** (current best) | **0.492 ± 0.035** | **0.377 ± 0.044** |
+| Method | micro-F1 | macro-F1 | P@5 |
+|---|---|---|---|
+| Keyword matching | 0.134 ± 0.017 | 0.127 ± 0.029 | 0.148 |
+| SBERT retrieval (zero-shot) | 0.131 ± 0.020 | 0.133 ± 0.024 | 0.644 |
+| SecBERT v1 (weighted-BCE, Phase 4) | 0.458 ± 0.026 | 0.320 ± 0.045 | 0.839 |
+| TF-IDF + LogReg | 0.487 ± 0.032 | 0.364 ± 0.028 | 0.881 |
+| TF-IDF + LinearSVC | 0.492 ± 0.035 | 0.377 ± 0.044 | 0.862 |
+| **SecBERT + augmentation** (best) | **0.523 ± 0.029** | **0.463 ± 0.034** | **0.920** |
 
-Honest status: on this small, keyword-dense dataset the TF-IDF baseline is strong, and
-SecBERT **v1 does not beat it yet**. Phase 5 (data augmentation + per-class thresholds)
-is where we close the gap — early folds show large macro-F1 gains. Numbers here are
-updated as Phase 5 completes.
+Phase 5 result: adding ~22k augmentation sentences (ATT&CK procedure examples + TRAM
+single-label/bootstrap) lifts SecBERT **past every baseline** — micro-F1 +0.031 and
+macro-F1 +0.086 over TF-IDF+SVM — and cuts the rare-class zeros from 8 to 1. A stable
+global threshold works best; robust per-class thresholds (support-gated, shrunk) are the
+remaining ablation. Numbers update as the remaining Phase 5 runs land.
 
 ## Reproducibility
 

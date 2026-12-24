@@ -14,7 +14,9 @@ PRETTY = {
     "tfidf_logreg": "TF-IDF + LogReg",
     "tfidf_svm": "TF-IDF + LinearSVC",
     "sbert_retrieval": "SBERT retrieval",
-    "secbert": "SecBERT (fine-tuned)",
+    "secbert": "SecBERT v1 (fine-tuned)",
+    "secbert_aug": "SecBERT + augmentation",
+    "secbert_final": "SecBERT + aug (robust thr)",
 }
 
 
