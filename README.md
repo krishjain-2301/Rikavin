@@ -2,11 +2,15 @@
 
 Automatically tag sentences in cyber-threat-intelligence (CTI) reports with
 [MITRE ATT&CK](https://attack.mitre.org/) techniques by fine-tuning a security
-transformer (**SecBERT**), and show that it beats keyword-matching and TF-IDF
+transformer (**SecBERT**) and comparing it against keyword-matching and TF-IDF
 baselines — with a red-team robustness test and a live ATT&CK Navigator demo.
 
 > Course research project (Topic 20). The **working system** is the goal; the IEEE paper is a by-product.
-> Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf).
+> Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf);
+> per-phase write-ups are in [`docs/`](docs/).
+
+**Status (24 Dec 2026):** Phases 0–4 complete; Phase 5 (augmentation + per-class thresholds) in progress.
+See _Current results_ below.
 
 ## Setup
 
@@ -42,24 +46,41 @@ data/           raw / interim / processed  (contents git-ignored)
 docs/           project brief, paper draft
 models/         saved checkpoints          (git-ignored)
 notebooks/      exploration
-reports/        RESULTS.md, figures
-scripts/        runnable entry points (check_env.py, ...)
-src/attack_tagger/   the package (config, utils, model, baselines, eval)
-tests/          pytest smoke tests
+reports/        DATA_REPORT.md, EVAL_RESULTS.md, COMPARISON.md, result JSONs
+scripts/        runnable entry points (see "Running the pipeline")
+src/attack_tagger/   the package: config, utils, data, attack_kb, metrics,
+                     baselines, evaluation, model, augment
+tests/          pytest tests (smoke, data, baselines, evaluation)
 ```
 
 ## Phases
 
-| Phase | What | Review |
+| Phase | What | Status |
 |------|------|------|
-| 0 | Setup & scaffolding | R1 |
-| 1 | Data: TRAM + ATT&CK STIX (+ AnnoCTR), canonical schema, leakage-safe splits | R1 |
-| 2 | Baselines: keyword matching + TF-IDF (+ SBERT retrieval) | R1 |
-| 3 | Evaluation harness: 5-fold / 5-seed, macro/micro-F1, P@k, mean ± std | R1 |
-| 4 | Proposed model: fine-tuned SecBERT multi-label | R2 |
-| 5 | Ablations: encoder comparison, imbalance handling, tactic head, augmentation | R2 |
-| 6 | Red-team robustness: adversarial CTI rewrites vs the baselines | R2 |
-| 7 | Demo (ATT&CK Navigator export) + IEEE paper + RESULTS.md | R2 |
+| 0 | Setup & scaffolding | ✅ done |
+| 1 | Data: TRAM + ATT&CK STIX, canonical schema, leakage-safe splits | ✅ done |
+| 2 | Baselines: keyword matching + TF-IDF + SBERT retrieval | ✅ done |
+| 3 | Evaluation harness: grouped 5-fold CV, macro/micro-F1, P@k, mean ± std, bootstrap CIs | ✅ done |
+| 4 | Proposed model: fine-tuned SecBERT multi-label | ✅ done (v1) |
+| 5 | Augmentation + per-class thresholds + loss/encoder ablations | 🔄 in progress |
+| 6 | Red-team robustness: adversarial CTI rewrites vs the baselines | ⏳ todo |
+| 7 | Demo (ATT&CK Navigator export) + IEEE paper + RESULTS.md | ⏳ todo |
+
+## Running the pipeline
+
+```bash
+python scripts/download_data.py        # fetch TRAM + ATT&CK STIX into data/raw/   (Phase 1)
+python scripts/build_dataset.py        # -> data/processed/dataset.parquet + DATA_REPORT.md
+python scripts/run_baselines.py        # single-run baselines                      (Phase 2)
+python scripts/run_eval.py             # official baselines, 5-fold CV mean±std     (Phase 3)
+python scripts/build_augment.py        # harvest +22k augmentation sentences        (Phase 5)
+python scripts/train_secbert.py --sanity --epochs 2            # quick GPU sanity   (Phase 4)
+python scripts/train_secbert.py --epochs 5 --loss weighted_bce # SecBERT v1, full CV
+python scripts/train_secbert.py --augment --threshold-mode both --cache-scores \
+       --loss weighted_bce --epochs 4 --tag secbert_aug        # Phase 5 best run
+python scripts/retune_thresholds.py reports/secbert_aug_scores.npz   # instant threshold tuning
+python scripts/make_comparison.py      # merge everything -> reports/COMPARISON.md
+```
 
 ## Datasets & models
 
@@ -69,7 +90,27 @@ tests/          pytest smoke tests
 - **AnnoCTR** — https://arxiv.org/abs/2404.07765
 - **SecBERT** — https://huggingface.co/jackaduma/SecBERT
 
+## Current results
+
+Dataset: 19,131 TRAM sentences, 151 reports, 21% labelled, **49 techniques**
+(details in `reports/DATA_REPORT.md`). All methods scored through the identical
+grouped 5-fold CV harness (`reports/COMPARISON.md`).
+
+| Method | micro-F1 | macro-F1 |
+|---|---|---|
+| Keyword matching | 0.134 ± 0.017 | 0.127 ± 0.029 |
+| SBERT retrieval (zero-shot) | 0.131 ± 0.020 | 0.133 ± 0.024 |
+| SecBERT v1 (weighted-BCE, Phase 4) | 0.458 ± 0.026 | 0.320 ± 0.045 |
+| TF-IDF + LogReg | 0.487 ± 0.032 | 0.364 ± 0.028 |
+| **TF-IDF + LinearSVC** (current best) | **0.492 ± 0.035** | **0.377 ± 0.044** |
+
+Honest status: on this small, keyword-dense dataset the TF-IDF baseline is strong, and
+SecBERT **v1 does not beat it yet**. Phase 5 (data augmentation + per-class thresholds)
+is where we close the gap — early folds show large macro-F1 gains. Numbers here are
+updated as Phase 5 completes.
+
 ## Reproducibility
 
-Every experiment runs 5-fold CV (or 5 seeds) and reports **mean ± std**, never a
-single best run. Exact dependency versions are pinned in `requirements-lock.txt`.
+Every experiment runs grouped 5-fold CV and reports **mean ± std** (+ bootstrap CIs),
+never a single best run. Splits are grouped by report so no report leaks across
+train/val/test. Exact dependency versions are pinned in `requirements-lock.txt`.

@@ -85,14 +85,15 @@ def full(cfg, df, label_space, args, device):
     print(f"Full 5-fold CV on {device} (encoder={args.encoder or cfg['model']['encoder']}, "
           f"epochs={args.epochs or cfg['train']['epochs']}, loss={args.loss}, "
           f"threshold={args.threshold_mode}, augment={args.augment})")
+    tag = args.tag or "secbert"
+    cache = str(resolve_path(cfg, "reports") / f"{tag}_scores.npz") if args.cache_scores else None
     t0 = time.time()
     res = run_cv(make_factory(cfg, label_space, args, device), df, label_space, k=5,
-                 threshold_mode=args.threshold_mode, extra_train=extra)
+                 threshold_mode=args.threshold_mode, extra_train=extra, cache_scores=cache)
     res["_meta"] = {"encoder": args.encoder or cfg["model"]["encoder"],
                     "epochs": args.epochs or cfg["train"]["epochs"], "loss": args.loss,
                     "augment": args.augment, "threshold_mode": args.threshold_mode,
                     "minutes": round((time.time() - t0) / 60, 1)}
-    tag = args.tag or "secbert"
     (reports / f"{tag}_results.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
 
     def show(label, s):
@@ -119,6 +120,8 @@ def main() -> int:
     ap.add_argument("--augment", action="store_true", help="add data/processed/augment.parquet to training")
     ap.add_argument("--threshold-mode", type=str, default="global",
                     choices=["global", "per_class", "both"])
+    ap.add_argument("--cache-scores", action="store_true",
+                    help="save per-fold val/test scores for offline threshold retuning")
     ap.add_argument("--tag", type=str, default=None, help="output filename tag (full mode)")
     args = ap.parse_args()
 

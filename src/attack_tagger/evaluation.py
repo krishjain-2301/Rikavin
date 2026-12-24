@@ -61,6 +61,7 @@ def run_cv(
     tune_threshold: bool = True,
     threshold_mode: str = "global",   # "global" | "per_class" | "both"
     extra_train=None,                  # DataFrame[sentence, technique_ids] added to TRAIN only
+    cache_scores: str | None = None,   # if set, save per-fold val/test scores to this .npz
     verbose: bool = True,
 ) -> dict:
     """Grouped K-fold CV on the 'fold' column. extra_train augments training only (never val/test).
@@ -82,6 +83,7 @@ def run_cv(
 
     aug_texts = list(extra_train["sentence"]) if extra_train is not None else []
     aug_labs = list(extra_train["technique_ids"]) if extra_train is not None else []
+    cache: dict[str, np.ndarray] = {}
 
     for f in folds:
         val_f = folds[(folds.index(f) + 1) % len(folds)]
@@ -101,6 +103,12 @@ def run_cv(
             s_val = model.scores(val["sentence"].tolist())
             Yval = to_multihot(val["technique_ids"].tolist(), label_space)
             s_te = model.scores(test["sentence"].tolist())
+            if cache_scores:
+                cache[f"val_scores_{f}"] = s_val.astype("float32")
+                cache[f"val_labels_{f}"] = Yval.astype("int8")
+                cache[f"test_scores_{f}"] = s_te.astype("float32")
+                cache[f"test_labels_{f}"] = Yte.astype("int8")
+                cache[f"test_idx_{f}"] = idx
             gthr = best_threshold(Yval, s_val, "micro_f1")
             if want_g:
                 yp = (s_te >= gthr).astype(int)
@@ -121,6 +129,12 @@ def run_cv(
             print(f"  fold {f}: micro_f1={shown['micro_f1']:.3f}  macro_f1={shown['macro_f1']:.3f}")
         if hasattr(model, "free"):
             model.free()
+
+    if cache_scores and cache:
+        import os
+
+        os.makedirs(os.path.dirname(cache_scores) or ".", exist_ok=True)
+        np.savez_compressed(cache_scores, label_space=np.array(label_space), **cache)
 
     res = {}
     if fm_g:

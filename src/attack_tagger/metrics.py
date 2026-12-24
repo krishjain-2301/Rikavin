@@ -63,10 +63,21 @@ def best_threshold(y_true: np.ndarray, y_score: np.ndarray, metric: str = "micro
     return best_t
 
 
-def best_threshold_per_class(y_true: np.ndarray, y_score: np.ndarray, default: float = 0.5) -> np.ndarray:
+def best_threshold_per_class(
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    default: float = 0.5,
+    min_support: int = 5,
+    shrink: float = 0.25,
+) -> np.ndarray:
     """One threshold per label, each maximising that label's F1 on (validation) scores.
 
-    Labels with no positive example in the validation data keep `default` (the global threshold).
+    Robustified against overfitting on small validation folds:
+      - support gate: a label needs >= `min_support` validation positives to get its own
+        threshold; otherwise it keeps `default` (the global threshold).
+      - conservative tie-break: among equal-F1 thresholds, prefer the higher one (fewer
+        false positives -> protects micro-precision).
+      - shrinkage: pull each tuned threshold `shrink` of the way back toward `default`.
     This is the main lever for macro-F1 on a long-tailed label space.
     """
     from sklearn.metrics import f1_score
@@ -75,14 +86,14 @@ def best_threshold_per_class(y_true: np.ndarray, y_score: np.ndarray, default: f
     thr = np.full(n_labels, float(default), dtype=float)
     for j in range(n_labels):
         yt = y_true[:, j]
-        if yt.sum() == 0:
-            continue
+        if int(yt.sum()) < min_support:
+            continue  # too little signal -> trust the global threshold
         ys = y_score[:, j]
         lo, hi = float(ys.min()), float(ys.max())
         best_t, best_f = float(default), -1.0
         for t in np.linspace(lo, hi, 41):
             f = f1_score(yt, (ys >= t).astype(int), zero_division=0)
-            if f > best_f:
+            if f >= best_f:  # >= => keep the HIGHER threshold on ties
                 best_f, best_t = f, float(t)
-        thr[j] = best_t
+        thr[j] = (1.0 - shrink) * best_t + shrink * float(default)
     return thr
