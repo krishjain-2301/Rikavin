@@ -1,0 +1,36 @@
+# Primary (human-maintained) dependencies for the Topic 20 ATT&CK tagger.
+# Exact, reproducible pins live in requirements-lock.txt (generated via `pip freeze`).
+#
+# NOTE: PyTorch is installed SEPARATELY from the CUDA index, not from PyPI:
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
+# (see README "Setup"). Do not add a bare `torch` line here or pip will pull the CPU build.
+
+# --- Transformers / training stack ---
+transformers
+datasets
+accelerate
+evaluate
+sentence-transformers        # SBERT retrieval baseline (B3)
+
+# --- Classical ML baselines ---
+scikit-learn
+scipy
+
+# --- Data handling ---
+pandas
+numpy
+pyarrow                      # parquet I/O
+
+# --- MITRE ATT&CK knowledge base parsing (Phase 1 augmentation) ---
+mitreattack-python
+stix2
+
+# --- Config, utils, viz ---
+pyyaml
+tqdm
+rich
+matplotlib
+
+# --- Dev / quality ---
+pytest
+ruff

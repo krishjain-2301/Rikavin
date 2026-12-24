@@ -1,0 +1,46 @@
+# Default experiment configuration for the Topic 20 ATT&CK tagger.
+# Every script reads from here; override on the command line or with experiment-specific YAMLs.
+
+project:
+  name: rikavin-attack-tagger
+  seed: 42
+  seeds: [13, 42, 101, 202, 404]   # the 5 seeds for mean +/- std reporting (rubric)
+
+paths:
+  data_raw: data/raw
+  data_interim: data/interim
+  data_processed: data/processed
+  models: models
+  reports: reports
+  figures: reports/figures
+
+data:
+  # Minimum examples a technique must have to enter the label space (long-tail cutoff).
+  min_examples_per_label: 10
+  # Split strategy: group by source report to prevent leakage across train/val/test.
+  group_by: report_id
+  test_size: 0.2
+  val_size: 0.1
+
+model:
+  # Main proposed encoder; swapped during the Phase 5 ablation.
+  encoder: jackaduma/SecBERT
+  max_length: 128
+  # 4 GB VRAM friendly defaults (RTX 3050 Laptop).
+  batch_size: 8
+  grad_accum_steps: 2
+  fp16: true
+
+train:
+  epochs: 4
+  lr: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.06
+  # Multi-label: sigmoid + BCE; per-class thresholds tuned on validation.
+  loss: bce               # options: bce | focal | weighted_bce
+  threshold: 0.5
+
+eval:
+  cv_folds: 5             # 5-fold CV OR the 5 seeds above; report mean +/- std either way.
+  metrics: [macro_f1, micro_f1, precision_at_5]
+  bootstrap_samples: 1000

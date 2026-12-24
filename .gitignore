@@ -1,0 +1,47 @@
+# ---- Rikavin / Topic 20 .gitignore ----
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets / credentials (NEVER commit)
+.env
+*.key
+*.pem
+secrets.*
+
+# ---- Data: keep folder structure (.gitkeep) but never commit the heavy / raw contents ----
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+
+# Trained models & checkpoints (too large; regenerate from code)
+models/*
+!models/.gitkeep
+*.bin
+*.safetensors
+*.pt
+*.ckpt
+
+# Reports: keep structure, ignore generated figures/artifacts
+reports/figures/*
+!reports/figures/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
