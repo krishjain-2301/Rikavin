@@ -61,3 +61,28 @@ def best_threshold(y_true: np.ndarray, y_score: np.ndarray, metric: str = "micro
         if v > best_v:
             best_v, best_t = v, float(t)
     return best_t
+
+
+def best_threshold_per_class(y_true: np.ndarray, y_score: np.ndarray, default: float = 0.5) -> np.ndarray:
+    """One threshold per label, each maximising that label's F1 on (validation) scores.
+
+    Labels with no positive example in the validation data keep `default` (the global threshold).
+    This is the main lever for macro-F1 on a long-tailed label space.
+    """
+    from sklearn.metrics import f1_score
+
+    n_labels = y_true.shape[1]
+    thr = np.full(n_labels, float(default), dtype=float)
+    for j in range(n_labels):
+        yt = y_true[:, j]
+        if yt.sum() == 0:
+            continue
+        ys = y_score[:, j]
+        lo, hi = float(ys.min()), float(ys.max())
+        best_t, best_f = float(default), -1.0
+        for t in np.linspace(lo, hi, 41):
+            f = f1_score(yt, (ys >= t).astype(int), zero_division=0)
+            if f > best_f:
+                best_f, best_t = f, float(t)
+        thr[j] = best_t
+    return thr

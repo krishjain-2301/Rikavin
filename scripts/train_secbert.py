@@ -77,21 +77,35 @@ def sanity(cfg, df, label_space, args, device):
 
 def full(cfg, df, label_space, args, device):
     reports = resolve_path(cfg, "reports")
+    proc = resolve_path(cfg, "data_processed")
+    extra = None
+    if args.augment:
+        extra = pd.read_parquet(proc / "augment.parquet")
+        print(f"augmentation: +{len(extra)} training sentences")
     print(f"Full 5-fold CV on {device} (encoder={args.encoder or cfg['model']['encoder']}, "
-          f"epochs={args.epochs or cfg['train']['epochs']}, loss={args.loss})")
+          f"epochs={args.epochs or cfg['train']['epochs']}, loss={args.loss}, "
+          f"threshold={args.threshold_mode}, augment={args.augment})")
     t0 = time.time()
-    res = run_cv(make_factory(cfg, label_space, args, device), df, label_space, k=5)
+    res = run_cv(make_factory(cfg, label_space, args, device), df, label_space, k=5,
+                 threshold_mode=args.threshold_mode, extra_train=extra)
     res["_meta"] = {"encoder": args.encoder or cfg["model"]["encoder"],
                     "epochs": args.epochs or cfg["train"]["epochs"], "loss": args.loss,
+                    "augment": args.augment, "threshold_mode": args.threshold_mode,
                     "minutes": round((time.time() - t0) / 60, 1)}
     tag = args.tag or "secbert"
     (reports / f"{tag}_results.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
-    s = res["summary"]
-    print("\n=== SecBERT 5-fold CV ===")
-    print(f"micro-F1: {s['micro_f1']['mean']:.3f} +- {s['micro_f1']['std']:.3f}   "
-          f"macro-F1: {s['macro_f1']['mean']:.3f} +- {s['macro_f1']['std']:.3f}   "
-          f"P@5: {s['precision_at_5']['mean']:.3f}")
-    print(f"ran in {res['_meta']['minutes']} min -> reports/{tag}_results.json")
+
+    def show(label, s):
+        print(f"{label:16}: micro-F1 {s['micro_f1']['mean']:.3f} +- {s['micro_f1']['std']:.3f}   "
+              f"macro-F1 {s['macro_f1']['mean']:.3f} +- {s['macro_f1']['std']:.3f}   "
+              f"P@5 {s['precision_at_5']['mean']:.3f}")
+    print(f"\n=== {tag} 5-fold CV (ran {res['_meta']['minutes']} min) ===")
+    if "summary" in res:
+        show("global thr", res["summary"])
+    if "summary_per_class" in res:
+        show("per-class thr", res["summary_per_class"])
+    print("baseline bar (TF-IDF+SVM): micro 0.492 / macro 0.377")
+    print(f"-> reports/{tag}_results.json")
     return 0
 
 
@@ -102,6 +116,9 @@ def main() -> int:
     ap.add_argument("--batch-size", type=int, default=None)
     ap.add_argument("--encoder", type=str, default=None)
     ap.add_argument("--loss", type=str, default="bce", choices=["bce", "weighted_bce", "focal"])
+    ap.add_argument("--augment", action="store_true", help="add data/processed/augment.parquet to training")
+    ap.add_argument("--threshold-mode", type=str, default="global",
+                    choices=["global", "per_class", "both"])
     ap.add_argument("--tag", type=str, default=None, help="output filename tag (full mode)")
     args = ap.parse_args()
 

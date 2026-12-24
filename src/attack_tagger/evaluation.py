@@ -16,7 +16,7 @@ from collections.abc import Callable
 import numpy as np
 from sklearn.metrics import f1_score
 
-from .metrics import best_threshold, compute_metrics, to_multihot
+from .metrics import best_threshold, best_threshold_per_class, compute_metrics, to_multihot
 
 
 def _summarize(fold_metrics: list[dict]) -> dict[str, dict[str, float]]:
@@ -42,6 +42,16 @@ def _bootstrap_ci(y_true, y_pred, n: int = 1000, seed: int = 42) -> dict[str, li
     }
 
 
+def _oof_block(label_space, oof_true, oof_pred, fold_metrics):
+    per_tech = f1_score(oof_true, oof_pred, average=None, zero_division=0)
+    return {
+        "folds": fold_metrics,
+        "summary": _summarize(fold_metrics),
+        "per_technique_f1": {label_space[i]: float(per_tech[i]) for i in range(len(label_space))},
+        "oof_ci": _bootstrap_ci(oof_true, oof_pred),
+    }
+
+
 def run_cv(
     factory: Callable[[], object],
     df,
@@ -49,15 +59,29 @@ def run_cv(
     *,
     k: int = 5,
     tune_threshold: bool = True,
+    threshold_mode: str = "global",   # "global" | "per_class" | "both"
+    extra_train=None,                  # DataFrame[sentence, technique_ids] added to TRAIN only
     verbose: bool = True,
 ) -> dict:
-    """Run grouped K-fold CV using the precomputed 'fold' column. Returns metrics + OOF analysis."""
+    """Grouped K-fold CV on the 'fold' column. extra_train augments training only (never val/test).
+
+    When threshold_mode='both', evaluates one global threshold and per-class thresholds from the
+    same trained model (no extra training) and returns both result blocks.
+    """
     df = df.reset_index(drop=True)
     folds = sorted(int(f) for f in df["fold"].unique())
     n_labels = len(label_space)
+    want_g = threshold_mode in ("global", "both")
+    want_pc = threshold_mode in ("per_class", "both")
+
     oof_true = np.zeros((len(df), n_labels), dtype=int)
-    oof_pred = np.zeros((len(df), n_labels), dtype=int)
-    fold_metrics: list[dict] = []
+    oof_g = np.zeros((len(df), n_labels), dtype=int)
+    oof_pc = np.zeros((len(df), n_labels), dtype=int)
+    fm_g: list[dict] = []
+    fm_pc: list[dict] = []
+
+    aug_texts = list(extra_train["sentence"]) if extra_train is not None else []
+    aug_labs = list(extra_train["technique_ids"]) if extra_train is not None else []
 
     for f in folds:
         val_f = folds[(folds.index(f) + 1) % len(folds)]
@@ -66,35 +90,47 @@ def run_cv(
         train = df[(df["fold"] != f) & (df["fold"] != val_f)]
 
         model = factory()
-        model.fit(train["sentence"].tolist(), to_multihot(train["technique_ids"].tolist(), label_space))
+        model.fit(train["sentence"].tolist() + aug_texts,
+                  to_multihot(list(train["technique_ids"]) + aug_labs, label_space))
 
-        thr = None
-        if tune_threshold and hasattr(model, "scores"):
-            s_val = model.scores(val["sentence"].tolist())
-            Yval = to_multihot(val["technique_ids"].tolist(), label_space)
-            thr = best_threshold(Yval, s_val, "micro_f1")
-
-        kw = {"threshold": thr} if thr is not None else {}
-        y_pred, y_score = model.predict(test["sentence"].tolist(), **kw)
         Yte = to_multihot(test["technique_ids"].tolist(), label_space)
-
-        m = compute_metrics(Yte, y_pred, y_score, k=k)
-        if thr is not None:
-            m["threshold"] = float(thr)
-        fold_metrics.append(m)
-
         idx = np.flatnonzero((df["fold"] == f).to_numpy())
         oof_true[idx] = Yte
-        oof_pred[idx] = y_pred
+
+        if hasattr(model, "scores") and tune_threshold:
+            s_val = model.scores(val["sentence"].tolist())
+            Yval = to_multihot(val["technique_ids"].tolist(), label_space)
+            s_te = model.scores(test["sentence"].tolist())
+            gthr = best_threshold(Yval, s_val, "micro_f1")
+            if want_g:
+                yp = (s_te >= gthr).astype(int)
+                fm_g.append({**compute_metrics(Yte, yp, s_te, k=k), "threshold": float(gthr)})
+                oof_g[idx] = yp
+            if want_pc:
+                pc = best_threshold_per_class(Yval, s_val, default=gthr)
+                yp = (s_te >= pc).astype(int)
+                fm_pc.append(compute_metrics(Yte, yp, s_te, k=k))
+                oof_pc[idx] = yp
+        else:  # binary model (keyword) — single prediction
+            yp, s_te = model.predict(test["sentence"].tolist())
+            fm_g.append(compute_metrics(Yte, yp, s_te, k=k))
+            oof_g[idx] = yp
+
         if verbose:
-            print(f"  fold {f}: micro_f1={m['micro_f1']:.3f}  macro_f1={m['macro_f1']:.3f}")
-        if hasattr(model, "free"):  # release GPU memory between folds (small-VRAM models)
+            shown = fm_pc[-1] if (want_pc and fm_pc) else fm_g[-1]
+            print(f"  fold {f}: micro_f1={shown['micro_f1']:.3f}  macro_f1={shown['macro_f1']:.3f}")
+        if hasattr(model, "free"):
             model.free()
 
-    per_tech = f1_score(oof_true, oof_pred, average=None, zero_division=0)
-    return {
-        "folds": fold_metrics,
-        "summary": _summarize(fold_metrics),
-        "per_technique_f1": {label_space[i]: float(per_tech[i]) for i in range(n_labels)},
-        "oof_ci": _bootstrap_ci(oof_true, oof_pred),
-    }
+    res = {}
+    if fm_g:
+        res.update(_oof_block(label_space, oof_true, oof_g, fm_g))
+    if fm_pc:
+        pc_block = _oof_block(label_space, oof_true, oof_pc, fm_pc)
+        res.update({"summary_per_class": pc_block["summary"],
+                    "folds_per_class": pc_block["folds"],
+                    "per_technique_f1_per_class": pc_block["per_technique_f1"],
+                    "oof_ci_per_class": pc_block["oof_ci"]})
+        if not fm_g:  # per_class-only: expose as the primary summary too
+            res.setdefault("summary", pc_block["summary"])
+    return res
