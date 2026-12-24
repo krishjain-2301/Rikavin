@@ -88,6 +88,8 @@ def run_cv(
         oof_pred[idx] = y_pred
         if verbose:
             print(f"  fold {f}: micro_f1={m['micro_f1']:.3f}  macro_f1={m['macro_f1']:.3f}")
+        if hasattr(model, "free"):  # release GPU memory between folds (small-VRAM models)
+            model.free()
 
     per_tech = f1_score(oof_true, oof_pred, average=None, zero_division=0)
     return {
