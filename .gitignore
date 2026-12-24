@@ -40,6 +40,10 @@ models/*
 reports/figures/*
 !reports/figures/.gitkeep
 
+# Cached model scores (large, regenerable from training via --cache-scores)
+reports/*_scores.npz
+*.npz
+
 # OS / editor
 .DS_Store
 Thumbs.db
