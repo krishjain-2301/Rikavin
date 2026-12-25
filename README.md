@@ -1,11 +1,10 @@
-# Rikavin — Mapping Threat Reports to MITRE ATT&CK Techniques (Topic 20)
+# Rikavin — Mapping Threat Reports to MITRE ATT&CK Techniques
 
 Automatically tag sentences in cyber-threat-intelligence (CTI) reports with
 [MITRE ATT&CK](https://attack.mitre.org/) techniques by fine-tuning a security
 transformer (**SecBERT**) and comparing it against keyword-matching and TF-IDF
 baselines — with a red-team robustness test and a live ATT&CK Navigator demo.
 
-> Course research project (Topic 20). The **working system** is the goal; the IEEE paper is a by-product.
 > Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf);
 > per-phase write-ups are in [`docs/`](docs/).
 
