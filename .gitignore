@@ -44,6 +44,14 @@ reports/figures/*
 reports/*_scores.npz
 *.npz
 
+# Transient run logs
+reports/*.log
+
+# Node / frontend
+web/node_modules/
+web/dist/
+web/.vite/
+
 # OS / editor
 .DS_Store
 Thumbs.db

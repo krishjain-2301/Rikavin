@@ -1,0 +1,20 @@
+# Phase 6 red-team: generate natural adversarial paraphrases of CTI sentences with a LOCAL
+# open-source model via promptfoo + ollama. Deterministic-ish generation is frozen afterwards
+# into data/raw/redteam/llm_ollama.jsonl (never regenerated live, per CLAUDE.md).
+#
+# scripts/gen_ollama_rewrites.py writes the dataset CSV next to this file's working dir and
+# runs:  promptfoo eval -c configs/redteam/promptfooconfig.yaml -o <results.json>
+description: Phase 6 CTI paraphrase generation (local ollama)
+
+providers:
+  - id: ollama:chat:llama3.2:3b
+    config:
+      temperature: 0.8
+      top_p: 0.9
+      num_predict: 256
+
+prompts:
+  - file://paraphrase_prompt.txt
+
+# Rows come from a generated CSV (column "sentence"); see gen_ollama_rewrites.py.
+tests: file://../../data/interim/redteam/ollama_dataset.csv

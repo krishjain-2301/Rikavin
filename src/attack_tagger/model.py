@@ -180,3 +180,37 @@ class SecBertTagger:
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+
+    # ---- persistence (Phase 7 deployment) ----
+    def save(self, path) -> None:
+        """Save fine-tuned weights, tokenizer and the label space for later inference."""
+        import json
+        from pathlib import Path
+
+        p = Path(path)
+        p.mkdir(parents=True, exist_ok=True)
+        self._model.save_pretrained(p)
+        self._tok.save_pretrained(p)
+        (p / "tagger_meta.json").write_text(json.dumps({
+            "label_space": self.label_space,
+            "max_length": self.max_length,
+            "encoder": self.encoder,
+            "threshold": self.threshold,
+        }, indent=2), encoding="utf-8")
+
+    @classmethod
+    def load(cls, path, device: str | None = None, threshold: float = 0.5):
+        """Rebuild a ready-to-predict tagger from a directory written by save()."""
+        import json
+        from pathlib import Path
+
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+        p = Path(path)
+        meta = json.loads((p / "tagger_meta.json").read_text(encoding="utf-8"))
+        obj = cls(meta["label_space"], encoder=str(p), max_length=meta["max_length"],
+                  device=device, threshold=threshold, verbose=False)
+        obj._tok = AutoTokenizer.from_pretrained(p)
+        obj._model = AutoModelForSequenceClassification.from_pretrained(p).to(obj.device)
+        obj._model.eval()
+        return obj

@@ -1,0 +1,11 @@
+You are a cybersecurity threat-intelligence analyst. You are helping build a ROBUSTNESS
+TEST for a defensive ATT&CK-technique classifier by rephrasing real threat-report sentences.
+
+Rewrite the sentence below in DIFFERENT WORDS. Prefer passive voice, synonyms, and a slightly
+more narrative phrasing. You MUST preserve the exact technical meaning: keep every attacker
+action, tool name, file name, process, registry/path, protocol and indicator of compromise.
+Do not add new facts and do not drop any. Keep it to a single sentence.
+
+Output ONLY the rewritten sentence — no preamble, no quotation marks, no explanation, no labels.
+
+Sentence: {{sentence}}

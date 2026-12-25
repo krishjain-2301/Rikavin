@@ -8,9 +8,10 @@ baselines — with a red-team robustness test and a live ATT&CK Navigator demo.
 > Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf);
 > per-phase write-ups are in [`docs/`](docs/).
 
-**Status (24 Dec 2026):** Phases 0–5 (core) complete — **SecBERT + augmentation now beats every
-baseline** (micro-F1 0.523 vs TF-IDF's 0.492; macro-F1 0.463 vs 0.377). Phase 6 (red-team robustness)
-is next. See _Current results_ below.
+**Status (25 Dec 2026):** Phases 0–6 complete. **SecBERT + augmentation beats every baseline**
+(micro-F1 0.523 vs TF-IDF's 0.492; macro-F1 0.463 vs 0.377), **and** it is the most robust to
+adversarial rewrites (Phase 6: smallest F1 drop under synonym/paraphrase attacks that collapse the
+keyword baseline). Phase 7 (live demo + custom web UI + paper) is in progress. See _Current results_.
 
 ## Setup
 
@@ -41,16 +42,17 @@ so use `DistilBERT` and fewer seeds (see the brief's "Compute" note).
 ## Repository layout
 
 ```
-configs/        experiment configs (default.yaml)
-data/           raw / interim / processed  (contents git-ignored)
-docs/           project brief, paper draft
+configs/        experiment configs (default.yaml) + redteam/ (promptfoo paraphrase config)
+data/           raw / interim / processed  (contents git-ignored; redteam corpus frozen under raw/)
+docs/           project brief, per-phase summary PDFs
 models/         saved checkpoints          (git-ignored)
 notebooks/      exploration
-reports/        DATA_REPORT.md, EVAL_RESULTS.md, COMPARISON.md, result JSONs
+reports/        DATA_REPORT.md, EVAL_RESULTS.md, COMPARISON.md, ROBUSTNESS_RESULTS.md, result JSONs
 scripts/        runnable entry points (see "Running the pipeline")
-src/attack_tagger/   the package: config, utils, data, attack_kb, metrics,
-                     baselines, evaluation, model, augment
-tests/          pytest tests (smoke, data, baselines, evaluation)
+src/attack_tagger/   the package: config, utils, data, attack_kb, metrics, baselines,
+                     evaluation, model, augment, redteam (Phase 6), inference (Phase 7)
+web/            custom front end — Vite + React + TypeScript + Tailwind (Phase 7)
+tests/          pytest tests (smoke, data, baselines, evaluation, redteam)
 ```
 
 ## Phases
@@ -62,9 +64,9 @@ tests/          pytest tests (smoke, data, baselines, evaluation)
 | 2 | Baselines: keyword matching + TF-IDF + SBERT retrieval | ✅ done |
 | 3 | Evaluation harness: grouped 5-fold CV, macro/micro-F1, P@k, mean ± std, bootstrap CIs | ✅ done |
 | 4 | Proposed model: fine-tuned SecBERT multi-label | ✅ done (v1) |
-| 5 | Augmentation + per-class thresholds + loss/encoder ablations | 🔄 in progress |
-| 6 | Red-team robustness: adversarial CTI rewrites vs the baselines | ⏳ todo |
-| 7 | Demo (ATT&CK Navigator export) + IEEE paper + RESULTS.md | ⏳ todo |
+| 5 | Augmentation + per-class thresholds + loss/encoder ablations | ✅ done |
+| 6 | Red-team robustness: adversarial CTI rewrites (rule-based + 2 LLMs) vs the baselines | ✅ done |
+| 7 | Demo (ATT&CK Navigator export) + custom web UI + IEEE paper + RESULTS.md | 🔄 in progress |
 
 ## Running the pipeline
 
@@ -80,6 +82,17 @@ python scripts/train_secbert.py --augment --threshold-mode both --cache-scores \
        --loss weighted_bce --epochs 4 --tag secbert_aug        # Phase 5 best run
 python scripts/retune_thresholds.py reports/secbert_aug_scores.npz   # instant threshold tuning
 python scripts/make_comparison.py      # merge everything -> reports/COMPARISON.md
+
+# Phase 6 — red-team robustness
+python scripts/build_redteam.py        # freeze positives + rule-based rewrites -> data/raw/redteam/
+python scripts/gen_ollama_rewrites.py --folds all   # local-LLM paraphrases via promptfoo + ollama
+python scripts/run_robustness.py --scope both       # original-vs-rewritten, 3 tracks -> ROBUSTNESS_RESULTS.md
+
+# Phase 7 — deployable model, demo and web UI
+python scripts/train_final.py          # train + save models/secbert_final/ (model + thresholds)
+python scripts/predict.py --text "..."  # CLI: tags + ATT&CK Navigator layer + heatmap
+python scripts/serve_api.py            # FastAPI backend at http://127.0.0.1:8000
+cd web && npm install && npm run dev    # custom front end at http://localhost:5173
 ```
 
 ## Datasets & models
@@ -108,8 +121,28 @@ grouped 5-fold CV harness (`reports/COMPARISON.md`).
 Phase 5 result: adding ~22k augmentation sentences (ATT&CK procedure examples + TRAM
 single-label/bootstrap) lifts SecBERT **past every baseline** — micro-F1 +0.031 and
 macro-F1 +0.086 over TF-IDF+SVM — and cuts the rare-class zeros from 8 to 1. A stable
-global threshold works best; robust per-class thresholds (support-gated, shrunk) are the
-remaining ablation. Numbers update as the remaining Phase 5 runs land.
+global threshold works best; robust per-class thresholds (support-gated, shrunk) cut the
+per-class threshold std from 0.125 to 0.033.
+
+### Phase 6 — robustness under adversarial rewrite
+
+Each model scores the **same** held-out positive sentences on the **original** text, a
+deterministic **rule-based** obfuscation (synonyms, passive voice, euphemism, IOC defang) and
+**natural LLM paraphrases** from two independent generators (Claude, and a local `llama3.2:3b`
+via promptfoo + ollama). The rewrites are frozen in `data/raw/redteam/`. The headline is the
+**relative micro-F1 drop** — a meaning-based model should degrade least when only the words change.
+
+| Rewrite track (scope) | Keyword | TF-IDF+SVC | **SecBERT (ours)** |
+|---|---|---|---|
+| Rule-based (single split) | −53% | −21% | **−12%** |
+| Rule-based (5-fold CV) | −41% | −16% | **−12%** |
+| LLM-Claude (single split) | −39% | −30% | **−21%** |
+| LLM-ollama (single split) | −40% | −13% | **−7%** |
+| LLM-ollama (5-fold CV) | −16% | −9% | **−8%** |
+
+Across **every** track and both scopes, SecBERT keeps the **highest absolute F1** (0.656–0.669
+original → 0.57–0.62 under rewrites) and shows the **smallest drop**, while keyword matching
+collapses (~0.18 → ~0.09). Full tables in `reports/ROBUSTNESS_RESULTS.md`.
 
 ## Reproducibility
 
