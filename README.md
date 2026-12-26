@@ -8,10 +8,10 @@ baselines — with a red-team robustness test and a live ATT&CK Navigator demo.
 > Full plan and dataset links: [`docs/Rikavin_Topic20_Project_Brief.pdf`](docs/Rikavin_Topic20_Project_Brief.pdf);
 > per-phase write-ups are in [`docs/`](docs/).
 
-**Status (25 Dec 2026):** Phases 0–6 complete. **SecBERT + augmentation beats every baseline**
+**Status (26 Dec 2026):** Phases 0–6 complete. **SecBERT + augmentation beats every baseline**
 (micro-F1 0.523 vs TF-IDF's 0.492; macro-F1 0.463 vs 0.377), **and** it is the most robust to
 adversarial rewrites (Phase 6: smallest F1 drop under synonym/paraphrase attacks that collapse the
-keyword baseline). Phase 7 (live demo + custom web UI + paper) is in progress. See _Current results_.
+keyword baseline). See _Current results_.
 
 ## Setup
 
@@ -50,8 +50,7 @@ notebooks/      exploration
 reports/        DATA_REPORT.md, EVAL_RESULTS.md, COMPARISON.md, ROBUSTNESS_RESULTS.md, result JSONs
 scripts/        runnable entry points (see "Running the pipeline")
 src/attack_tagger/   the package: config, utils, data, attack_kb, metrics, baselines,
-                     evaluation, model, augment, redteam (Phase 6), inference (Phase 7)
-web/            custom front end — Vite + React + TypeScript + Tailwind + framer-motion (Phase 7)
+                     evaluation, model, augment, redteam (Phase 6)
 tests/          pytest tests (smoke, data, baselines, evaluation, redteam)
 ```
 
@@ -66,7 +65,6 @@ tests/          pytest tests (smoke, data, baselines, evaluation, redteam)
 | 4 | Proposed model: fine-tuned SecBERT multi-label | ✅ done (v1) |
 | 5 | Augmentation + per-class thresholds + loss/encoder ablations | ✅ done |
 | 6 | Red-team robustness: adversarial CTI rewrites (rule-based + 2 LLMs) vs the baselines | ✅ done |
-| 7 | Demo (ATT&CK Navigator export) + custom web UI + IEEE paper + RESULTS.md | 🔄 in progress |
 
 ## Running the pipeline
 
@@ -87,12 +85,6 @@ python scripts/make_comparison.py      # merge everything -> reports/COMPARISON.
 python scripts/build_redteam.py        # freeze positives + rule-based rewrites -> data/raw/redteam/
 python scripts/gen_ollama_rewrites.py --folds all   # local-LLM paraphrases via promptfoo + ollama
 python scripts/run_robustness.py --scope both       # original-vs-rewritten, 3 tracks -> ROBUSTNESS_RESULTS.md
-
-# Phase 7 — deployable model, demo and web UI
-python scripts/train_final.py          # train + save models/secbert_final/ (model + thresholds)
-python scripts/predict.py --text "..."  # CLI: tags + ATT&CK Navigator layer + heatmap
-python scripts/serve_api.py            # FastAPI backend at http://127.0.0.1:8000
-cd web && npm install && npm run dev    # custom front end at http://localhost:5173
 ```
 
 ## Datasets & models
