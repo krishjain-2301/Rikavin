@@ -51,7 +51,7 @@ reports/        DATA_REPORT.md, EVAL_RESULTS.md, COMPARISON.md, ROBUSTNESS_RESUL
 scripts/        runnable entry points (see "Running the pipeline")
 src/attack_tagger/   the package: config, utils, data, attack_kb, metrics, baselines,
                      evaluation, model, augment, redteam (Phase 6), inference (Phase 7)
-web/            custom front end — Vite + React + TypeScript + Tailwind (Phase 7)
+web/            custom front end — Vite + React + TypeScript + Tailwind + framer-motion (Phase 7)
 tests/          pytest tests (smoke, data, baselines, evaluation, redteam)
 ```
 
