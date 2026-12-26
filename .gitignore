@@ -60,3 +60,7 @@ Thumbs.db
 
 # brag launch video (generated artifact)
 brag-output/
+
+# Phase 7 demo binaries (video/poster kept locally, not in git)
+deliverables/phase7/demo/*.mp4
+deliverables/phase7/demo/*.jpg

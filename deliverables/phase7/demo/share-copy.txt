@@ -1,0 +1,1 @@
+ATT&CK Tagger is now live. Paste a threat report and a fine-tuned SecBERT model maps every sentence to MITRE ATT&CK — multi-label, with per-class thresholds and every detection explainable. It beats keyword and TF-IDF baselines (0.523 micro-F1), holds up under adversarial paraphrasing, and runs entirely on your own GPU.
