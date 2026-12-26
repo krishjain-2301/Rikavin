@@ -20,23 +20,50 @@ export const TACTIC_NAME: Record<string, string> = Object.fromEntries(
   TACTICS.map((t) => [t.id, t.name])
 );
 
-// confidence (0..1) -> heat colour for chips / cells
+// confidence (0..1) -> warm "heat" colour. The ONE signal colour in an otherwise
+// monochrome UI: amber (lower) ramping to red (higher).
 export function heat(score: number): string {
-  const s = Math.max(0, Math.min(1, score));
-  const lo = [251, 191, 36]; // amber
-  const hi = [239, 68, 68]; // red
-  const rgb = lo.map((c, i) => Math.round(c + (hi[i] - c) * s));
+  const s = clamp(score);
+  const stops: [number, number[]][] = [
+    [0, [217, 164, 65]], // amber  #d9a441
+    [0.5, [224, 123, 74]], // orange #e07b4a
+    [1, [226, 82, 74]], // red    #e2524a
+  ];
+  let lo = stops[0];
+  let hi = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (s >= stops[i][0] && s <= stops[i + 1][0]) {
+      lo = stops[i];
+      hi = stops[i + 1];
+      break;
+    }
+  }
+  const t = (s - lo[0]) / (hi[0] - lo[0] || 1);
+  const rgb = lo[1].map((c, i) => Math.round(c + (hi[1][i] - c) * t));
   return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
-export function heatBg(score: number): string {
-  const s = Math.max(0, Math.min(1, score));
-  const [r, g, b] = heat(s)
+export function heatBg(score: number, alpha = 0.16): string {
+  const [r, g, b] = heat(score)
     .match(/\d+/g)!
     .map(Number);
-  return `rgba(${r}, ${g}, ${b}, ${0.14 + 0.5 * s})`;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// matrix cell fill: grayscale lightness carries magnitude; tasteful on black
+export function mono(score: number, base = 0.04, span = 0.16): string {
+  const a = base + span * clamp(score);
+  return `rgba(255, 255, 255, ${a.toFixed(3)})`;
 }
 
 export function attackUrl(id: string): string {
-  return `https://attack.mitre.org/techniques/${id}/`;
+  // sub-techniques are T####.### -> /techniques/T####/###/
+  const [main, sub] = id.split(".");
+  return sub
+    ? `https://attack.mitre.org/techniques/${main}/${sub}/`
+    : `https://attack.mitre.org/techniques/${id}/`;
+}
+
+function clamp(x: number): number {
+  return Math.max(0, Math.min(1, x));
 }

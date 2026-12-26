@@ -1,46 +1,70 @@
 import type { Technique } from "../types";
-import { attackUrl, heat } from "../attack";
-import { TACTIC_NAME } from "../attack";
-import { ConfidenceBar } from "./ui";
+import { TACTIC_NAME, heat } from "../attack";
+import { ConfidenceMeter, Icon, Reveal } from "./ui";
 
-// All detected techniques, ranked by confidence, with a bar and tactic badges.
-export default function TechniqueList({ techniques }: { techniques: Technique[] }) {
+function preview(d: string): string {
+  return d
+    .replace(/\(Citation:[^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// All detected techniques, ranked by confidence. Each row: id, name, tactics,
+// and a confidence meter with the threshold tick. Click opens the drawer.
+export default function TechniqueList({
+  techniques,
+  onOpen,
+}: {
+  techniques: Technique[];
+  onOpen: (t: Technique) => void;
+}) {
   if (techniques.length === 0) {
-    return <div className="card p-6 text-center text-slate-400">No techniques detected above threshold.</div>;
+    return (
+      <div className="panel p-10 text-center font-mono text-sm text-mute">
+        No techniques crossed the decision threshold.
+      </div>
+    );
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {techniques.map((t, i) => (
-        <a
-          key={t.id}
-          href={attackUrl(t.id)}
-          target="_blank"
-          rel="noreferrer"
-          className="card p-4 hover:border-brand-500/40 transition animate-fade-up"
-          style={{ animationDelay: `${Math.min(i * 25, 400)}ms` }}
-        >
-          <div className="flex items-center justify-between">
-            <div className="font-mono text-sm font-semibold" style={{ color: heat(t.score) }}>
-              {t.id}
-            </div>
-            <div className="text-sm font-bold" style={{ color: heat(t.score) }}>
-              {(t.score * 100).toFixed(0)}%
-            </div>
-          </div>
-          <div className="mt-1 text-sm text-slate-200">{t.name}</div>
-          <div className="mt-3">
-            <ConfidenceBar score={t.score} color={heat(t.score)} />
-          </div>
-          {t.tactics && t.tactics.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {t.tactics.map((tac) => (
-                <span key={tac} className="chip bg-white/5 text-slate-400">
-                  {TACTIC_NAME[tac] ?? tac}
+        <Reveal key={t.id} delay={Math.min(i * 0.03, 0.35)}>
+          <button
+            onClick={() => onOpen(t)}
+            className="panel panel-hover group w-full p-4 text-left"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-sm font-semibold" style={{ color: heat(t.score) }}>
+                {t.id}
+              </span>
+              <span className="flex items-center gap-1 font-mono text-sm" style={{ color: heat(t.score) }}>
+                {(t.score * 100).toFixed(0)}%
+                <span className="text-faint opacity-0 transition-opacity group-hover:opacity-100">
+                  <Icon.External />
                 </span>
-              ))}
+              </span>
             </div>
-          )}
-        </a>
+            <div className="mt-1 text-[15px] text-paper/90">{t.name}</div>
+            {t.description && (
+              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-faint">
+                {preview(t.description)}
+              </p>
+            )}
+            <div className="mt-3">
+              <ConfidenceMeter score={t.score} threshold={t.threshold} />
+            </div>
+            {t.tactics && t.tactics.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {t.tactics.map((tac) => (
+                  <span key={tac} className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                    {TACTIC_NAME[tac] ?? tac}
+                  </span>
+                ))}
+              </div>
+            )}
+          </button>
+        </Reveal>
       ))}
     </div>
   );

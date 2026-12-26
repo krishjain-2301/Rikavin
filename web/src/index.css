@@ -2,58 +2,126 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------ *
+ *  Rikavin ATT&CK Tagger — "Krishvain" monochrome editorial theme
+ *  Pure-black canvas, silk/dune texture, huge tight display type,
+ *  JetBrains Mono micro-labels, a single warm signal for data heat.
+ * ------------------------------------------------------------------ */
+
 @layer base {
   html {
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-ink-950 text-slate-200 font-sans antialiased;
+    @apply bg-ink-950 text-paper font-sans antialiased;
+    /* soft flowing "dunes" — layered low-contrast radial sweeps on black */
     background-image:
-      radial-gradient(1100px 600px at 12% -5%, rgba(14, 165, 233, 0.12), transparent 60%),
-      radial-gradient(900px 500px at 110% 0%, rgba(168, 85, 247, 0.10), transparent 55%);
+      radial-gradient(60rem 40rem at 78% -8%, rgba(255, 255, 255, 0.05), transparent 60%),
+      radial-gradient(48rem 36rem at 8% 6%, rgba(255, 255, 255, 0.035), transparent 58%),
+      radial-gradient(70rem 50rem at 50% 120%, rgba(255, 255, 255, 0.03), transparent 60%);
     background-attachment: fixed;
   }
-  :root.light body {
-    @apply bg-slate-100 text-slate-800;
-    background-image:
-      radial-gradient(1000px 600px at 10% -10%, rgba(14, 165, 233, 0.14), transparent 60%);
+  ::selection {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
   }
 }
 
 @layer components {
-  .card {
-    @apply rounded-2xl border border-white/5 bg-ink-900/70 backdrop-blur-sm shadow-xl;
+  /* micro-label: mono, uppercase, wide-tracked — the "01 / SECTION" pattern */
+  .label {
+    @apply font-mono text-[10.5px] uppercase tracking-label text-faint;
   }
-  :root.light .card {
-    @apply border-slate-200 bg-white/80;
+  .label-strong {
+    @apply font-mono text-[10.5px] uppercase tracking-label text-mute;
   }
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
-           transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed;
+
+  /* surfaces */
+  .panel {
+    @apply rounded-2xl border border-white/[0.07] bg-white/[0.015] backdrop-blur-sm;
   }
-  .btn-primary {
-    @apply btn bg-gradient-to-br from-brand-400 to-brand-600 text-ink-950 shadow-glow hover:brightness-110;
+  .panel-hover {
+    @apply transition-colors duration-300 hover:border-white/[0.15] hover:bg-white/[0.03];
   }
-  .btn-ghost {
-    @apply btn border border-white/10 text-slate-300 hover:bg-white/5;
+  .hairline {
+    @apply border-t border-white/[0.08];
   }
-  :root.light .btn-ghost {
-    @apply border-slate-300 text-slate-600 hover:bg-slate-200/60;
+
+  /* pill buttons */
+  .pill {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium
+           transition-all duration-200 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed
+           disabled:active:scale-100;
   }
+  .pill-solid {
+    @apply pill bg-paper text-ink-950 hover:bg-white;
+  }
+  .pill-ghost {
+    @apply pill border border-white/[0.15] text-paper/90 hover:border-white/[0.35] hover:text-paper;
+  }
+  .pill-xs {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] px-3 py-1
+           font-mono text-[11px] text-mute transition-colors duration-200
+           hover:border-white/30 hover:text-paper;
+  }
+
+  /* technique chip (monochrome outline, warm tick carries the signal) */
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.02]
+           px-2.5 py-1 text-[11px] transition-all duration-200;
   }
+  .chip:hover {
+    @apply border-white/30 bg-white/[0.05];
+  }
+
   .skeleton {
-    @apply relative overflow-hidden bg-white/5;
+    @apply relative overflow-hidden rounded bg-white/[0.04];
   }
   .skeleton::after {
     @apply absolute inset-0 -translate-x-full animate-shimmer;
     content: "";
-    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  }
+
+  /* huge display heading with tight tracking + optional ghost/outline line */
+  .display {
+    @apply font-display font-semibold tracking-tightest leading-[0.92];
+  }
+  .ghost-text {
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.22);
   }
 }
 
-/* custom scrollbar */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { @apply rounded-full bg-ink-600; }
-::-webkit-scrollbar-track { background: transparent; }
+@layer utilities {
+  .edge-fade {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  }
+}
+
+/* thin monochrome scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-white/10;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-white/20;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -79,6 +79,8 @@ class AttackTagger:
                     "id": tid,
                     "name": info.get("name", tid),
                     "tactics": _tactics(info),
+                    "description": (info.get("description") or "").strip(),
+                    "threshold": round(float(self.thresholds[j]), 4),
                     "score": round(float(row[j]), 4),
                     "hit": bool(row[j] >= self.thresholds[j]),
                 })

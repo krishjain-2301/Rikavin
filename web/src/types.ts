@@ -2,6 +2,8 @@ export interface Technique {
   id: string;
   name: string;
   tactics?: string[];
+  description?: string;
+  threshold?: number;
   score: number;
   hit?: boolean;
 }
@@ -21,6 +23,7 @@ export interface PredictResponse {
   sentences: SentencePrediction[];
   techniques: Technique[];
   tactics: TacticGroup[];
+  global_threshold?: number;
 }
 
 export interface Health {
