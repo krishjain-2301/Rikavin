@@ -57,3 +57,6 @@ web/.vite/
 Thumbs.db
 .idea/
 .vscode/
+
+# brag launch video (generated artifact)
+brag-output/
